@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CADjust — network adjustment in AutoCAD, powered by JAG3D</title>
+<meta name="description" content="CADjust connects AutoCAD with JAG3D, the open-source engine for least-squares adjustment of geodetic networks. Work in progress.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#f6f5f1; --surface:#ffffff; --ink:#18212b; --muted:#566170; --line:#dcdfe4;
+  --accent:#d9480f; --teal:#0b7285; --grid:rgba(24,33,43,.055);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#11151b; --surface:#19202a; --ink:#e9edf2; --muted:#9aa6b5; --line:#2a3441;
+    --accent:#ff7a45; --teal:#5fd3c8; --grid:rgba(233,237,242,.05);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-rows:1fr auto;color:var(--ink);
+  font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  background-color:var(--bg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:32px 32px}
+main{display:grid;place-items:center;padding:48px 24px 24px;text-align:center}
+.scene{display:block;width:min(520px,100%);height:auto;margin:0 auto 8px}
+h1{font-size:clamp(52px,10vw,88px);line-height:1;letter-spacing:-.035em;margin:0 0 16px;font-weight:400}
+h1 b{font-weight:750}
+.sub{font-size:clamp(17px,2.4vw,21px);color:var(--muted);margin:0 auto 30px;max-width:26em;text-wrap:balance}
+.status{display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:var(--teal);
+  font-size:13px;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block}
+footer{padding:20px 24px 28px;text-align:center;font-size:12.5px;color:var(--muted)}
+footer p{margin:0 auto;max-width:60em}
+
+/* the drawing: its resting state is the finished network */
+.sight{fill:none;stroke:var(--muted);stroke-width:1.3;opacity:.8;stroke-dasharray:1;stroke-dashoffset:0}
+.reference{fill:var(--ink)}
+.cross{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.centre{fill:var(--ink)}
+.ellipse{fill:var(--accent);fill-opacity:.13;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;
+  transform-box:fill-box;transform-origin:center;transform:rotate(-28deg) scale(.24)}
+
+/* each observation that arrives makes the confidence ellipse smaller */
+@media (prefers-reduced-motion: no-preference){
+  .s1{animation:arrive1 10s linear infinite}
+  .s2{animation:arrive2 10s linear infinite}
+  .s3{animation:arrive3 10s linear infinite}
+  .s4{animation:arrive4 10s linear infinite}
+  .ellipse{animation:tighten 10s ease-in-out infinite}
+  .status i{animation:pulse 2.4s ease-in-out infinite}
+}
+@keyframes arrive1{0%,8%{stroke-dashoffset:1;opacity:.8}16%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes arrive2{0%,23%{stroke-dashoffset:1;opacity:.8}31%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes arrive3{0%,38%{stroke-dashoffset:1;opacity:.8}46%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes arrive4{0%,53%{stroke-dashoffset:1;opacity:.8}61%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+@keyframes tighten{
+  0%{opacity:0;transform:rotate(-28deg) scale(1)}
+  6%,16%{opacity:1;transform:rotate(-28deg) scale(1)}
+  21%,31%{transform:rotate(-28deg) scale(.72)}
+  36%,46%{transform:rotate(-28deg) scale(.5)}
+  51%,61%{transform:rotate(-28deg) scale(.34)}
+  66%,90%{opacity:1;transform:rotate(-28deg) scale(.24)}
+  97%{opacity:0;transform:rotate(-28deg) scale(.24)}
+  100%{opacity:0;transform:rotate(-28deg) scale(1)}
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+</head>
+<body>
+
+<main>
+  <div>
+    <svg class="scene" viewBox="0 0 480 300" role="img"
+         aria-label="A new point in a geodetic network: each observation that arrives makes its confidence ellipse smaller">
+      <path class="sight s1" pathLength="1" d="M60 240L240 150"/>
+      <path class="sight s2" pathLength="1" d="M400 50L240 150"/>
+      <path class="sight s3" pathLength="1" d="M80 60L240 150"/>
+      <path class="sight s4" pathLength="1" d="M420 250L240 150"/>
+
+      <ellipse class="ellipse" cx="240" cy="150" rx="120" ry="58"/>
+
+      <polygon class="reference" points="60,230 51,246 69,246"/>
+      <polygon class="reference" points="400,40 391,56 409,56"/>
+      <polygon class="reference" points="80,50 71,66 89,66"/>
+      <polygon class="reference" points="420,240 411,256 429,256"/>
+
+      <path class="cross" d="M240 122v18M240 160v18M212 150h18M250 150h18"/>
+      <circle class="centre" cx="240" cy="150" r="2.6"/>
+    </svg>
+
+    <h1><b>CAD</b>just</h1>
+    <p class="sub">Network adjustment in AutoCAD, powered by JAG3D</p>
+    <span class="status"><i></i>Work in progress</span>
+  </div>
+</main>
+
+<footer>
+  <p>AutoCAD is a registered trademark of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk. JAG3D is free software by its own authors.</p>
+</footer>
+
+</body>
+</html>
