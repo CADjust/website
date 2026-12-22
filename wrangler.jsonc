@@ -3,6 +3,11 @@
 	// The name must be the same as the project name in the Cloudflare dashboard.
 	"name": "cadjust",
 	"compatibility_date": "2026-12-22",
+	// The addresses of the site. Cloudflare makes the DNS records and the certificates itself.
+	"routes": [
+		{ "pattern": "cadjust.org", "custom_domain": true },
+		{ "pattern": "www.cadjust.org", "custom_domain": true }
+	],
 	"assets": {
 		"directory": "./public",
 		"not_found_handling": "404-page"
