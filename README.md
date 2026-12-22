@@ -8,17 +8,19 @@ open source.
 
 ## How the site is published
 
-Cloudflare Pages publishes the `public` folder of the `main` branch. There is
-no build step: what is in `public` is the site.
+Cloudflare publishes the `public` folder on every push to the `main` branch,
+as static files of a Worker named `cadjust`. There is no build step: what is
+in `public` is the site. The settings are in `wrangler.jsonc`.
 
-| Setting                | Value    |
-| ---------------------- | -------- |
-| Framework preset       | None     |
-| Build command          | (empty)  |
-| Build output directory | `public` |
+| Setting in the Cloudflare dashboard | Value                 |
+| ----------------------------------- | --------------------- |
+| Project name                        | `cadjust`             |
+| Build command                       | (empty)               |
+| Deploy command                      | `npx wrangler deploy` |
 
 ## Files
 
+- `wrangler.jsonc` — which folder Cloudflare serves, and under which name
 - `public/index.html` — the page, with its styles inside; for now a
   work-in-progress notice
 - `public/404.html` — shown for an address that does not exist
