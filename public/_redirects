@@ -1,0 +1,6 @@
+# Short links per place where the site is shared; each one is counted under its own path in Cloudflare.
+/fb       /?from=facebook  302
+/reddit   /?from=reddit    302
+/patreon  /?from=patreon   302
+/forum    /?from=forum     302
+/in       /?from=linkedin  302
