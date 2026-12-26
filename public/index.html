@@ -92,6 +92,15 @@ text.is-pass{fill:var(--aci3)!important;stroke:none!important}text.is-fail{fill:
 text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
 .v6-flag{stroke:var(--aci1);stroke-width:2.2;fill:none;stroke-dasharray:1;stroke-dashoffset:1}
 .v6-flag-label{fill:var(--aci1);font-size:11px}
+@media (min-width:1300px){
+  /* on a large screen the cards grow with it, so the text reads at the same distance as the drawing */
+  .card{width:clamp(380px,27vw,560px);padding:clamp(20px,1.6vw,30px) clamp(22px,1.8vw,34px);border-radius:14px}
+  .hero .card{width:clamp(500px,34vw,680px)}
+  h2{font-size:clamp(23px,1.75vw,34px);margin-bottom:12px}
+  .card p{font-size:clamp(16px,1.12vw,21px);line-height:1.6}
+  .cmd{font-size:clamp(11px,.72vw,14px);margin-bottom:14px}
+  .btn{font-size:clamp(14px,.9vw,17px);padding:12px 22px}
+}
 @media (max-width:700px){
   /* the drawing keeps the upper part of the screen, the cards the lower */
   .canvas svg{height:56%!important}
