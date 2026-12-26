@@ -1,0 +1,73 @@
+/* Shared look of the drawing and the ribbon.
+   The drawing uses the add-in's own layer colours (AutoCAD Color Index), which do not depend on the
+   page: ACI 7 is white on a dark background and black on a light one, as in AutoCAD. Each version
+   sets only --d-grid, and for the ribbon --r-bg, --r-panel, --r-ink, --r-muted, --r-line, --r-press. */
+
+:root {
+  --aci1: #ff0000; --aci3: #00ff00; --aci4: #00ffff; --aci5: #0000ff; --aci6: #ff00ff;
+  --aci7: #000000; --aci8: #808080; --aci30: #ff7f00;
+  /* Ribbon icon colours, RibbonIcons.cs COLORS: [light, dark]. */
+  --ic-b: #4A4F57; --ic-bl: #1F66C9; --ic-gr: #1F8A43; --ic-am: #B9770E; --ic-rd: #C62E2E;
+  --ic-or: #D9700A; --ic-cy: #0E9AA7; --ic-ye: #A89200; --ic-mg: #B02FB0; --ic-wh: #1A1A1A;
+  --ic-rs: #99260A; --ic-pk: #C2188F;
+}
+[data-theme="dark"] {
+  --aci7: #ffffff;
+  --ic-b: #D0D4DA; --ic-bl: #5B9CF0; --ic-gr: #4CC170; --ic-am: #F2B33D; --ic-rd: #F06A6A;
+  --ic-or: #FF9F40; --ic-cy: #4FD8E0; --ic-ye: #F2DE45; --ic-mg: #F07CF0; --ic-wh: #F4F4F4;
+  --ic-rs: #C9542A; --ic-pk: #FF5CCB;
+}
+
+.cj-drawing { display: block; width: 100%; height: 100%; }
+.cj-grid line { stroke: var(--d-grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cj-text { font: 13px/1 Arial, Helvetica, sans-serif; }
+
+/* CADJUST_OBSERVATIONS: solid, the colour says what was measured (7 = DIR + HD). */
+.cj-sight { fill: none; stroke: var(--aci7); stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.cj-sight-label { fill: var(--aci7); font-size: 9.5px; opacity: 0; }
+/* CADJUST_GROSS_ERRORS (ACI 1). */
+.cj-flag { fill: none; stroke: var(--aci1); stroke-width: 2.4; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.cj-flag-tag { fill: var(--aci1); font-size: 12px; opacity: 0; }
+/* CADJUST_POINT_CONFIDENCES (ACI 6). */
+.cj-ellipse { fill: none; stroke: var(--aci6); stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0; }
+/* CADJUST_REFERENCE_POINTS (ACI 3, square), CADJUST_NEW_POINTS (ACI 5, circle), names ACI 7. */
+.cj-ref rect { fill: none; stroke: var(--aci3); stroke-width: 1.6; }
+.cj-new circle { fill: none; stroke: var(--aci5); stroke-width: 1.6; }
+.cj-label { fill: var(--aci7); font-size: 13px; }
+/* CADJUST_TEST_*: test points and their ellipses ACI 30, test sight lines dashed, colour by type. */
+.cj-test-sight { fill: none; stroke: var(--aci7); stroke-width: 1.2; stroke-dasharray: 7 5; opacity: 0; }
+.cj-test-ellipse { fill: none; stroke: var(--aci30); stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0; }
+.cj-test-point { opacity: 0; }
+.cj-test-point circle { fill: none; stroke: var(--aci30); stroke-width: 1.6; }
+.cj-test-point .cj-label { fill: var(--aci30); }
+.cj-note { fill: var(--aci7); font: 500 15px/1 var(--d-mono, ui-monospace, Consolas, monospace); letter-spacing: .08em; text-transform: uppercase; opacity: 0; }
+
+/* the ribbon */
+.cj-ribbon { background: var(--r-bg); color: var(--r-ink); border-bottom: 1px solid var(--r-line);
+  font: 12px/1.2 "Segoe UI", system-ui, sans-serif; user-select: none; overflow: hidden; }
+.cj-ribbon-tabs { display: flex; gap: 2px; padding: 6px 10px 0; }
+.cj-ribbon-tab { padding: 5px 14px 6px; border-radius: 6px 6px 0 0; color: var(--r-muted); }
+.cj-ribbon-tab.is-on { background: var(--r-panel); color: var(--r-ink); font-weight: 600; }
+.cj-ribbon-body { position: relative; display: flex; background: var(--r-panel); padding: 6px 4px 0; overflow-x: auto; scrollbar-width: none; }
+.cj-panel { display: flex; flex-direction: column; border-right: 1px solid var(--r-line); padding: 0 6px; flex: none; }
+.cj-panel-row { display: flex; gap: 2px; align-items: flex-start; min-height: 72px; }
+.cj-panel-title { text-align: center; color: var(--r-muted); font-size: 11px; padding: 3px 0 5px; white-space: nowrap; }
+.cj-panel-title.has-more::after { content: " \25BE"; }
+.cj-stack { display: flex; flex-direction: column; gap: 1px; }
+.cj-btn { display: flex; align-items: center; border-radius: 4px; border: 1px solid transparent;
+  transition: background .25s, border-color .25s, box-shadow .25s; white-space: nowrap; }
+.cj-btn svg, .cj-btn img { flex: none; }
+.cj-btn svg { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cj-btn.is-large { flex-direction: column; justify-content: flex-start; gap: 3px; padding: 3px 5px; min-width: 46px; }
+.cj-btn.is-large svg, .cj-btn.is-large img { width: 32px; height: 32px; }
+.cj-btn.is-small { gap: 5px; padding: 2px 5px; }
+.cj-btn.is-small svg, .cj-btn.is-small img { width: 16px; height: 16px; }
+.cj-btn.is-split::after { content: "\25BE"; font-size: 9px; color: var(--r-muted); }
+.cj-btn.is-small.is-split::after { margin-left: -2px; }
+.cj-combo { display: flex; align-items: center; gap: 6px; padding: 2px 5px; white-space: nowrap; }
+.cj-combo-box { width: 150px; height: 18px; border: 1px solid var(--r-line); border-radius: 2px; background: var(--r-bg);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: var(--r-muted); font-size: 11px; }
+.cj-combo-box::after { content: "\25BE"; font-size: 9px; }
+.cj-btn.is-pressed { background: var(--r-press-bg); border-color: var(--r-press); box-shadow: 0 0 0 3px var(--r-press-glow); color: var(--r-press-ink, var(--r-ink)); }
+
+@media (prefers-reduced-motion: reduce) { .cj-btn { transition: none; } }

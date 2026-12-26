@@ -4,104 +4,631 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CADjust — network adjustment in AutoCAD, powered by JAG3D</title>
-<meta name="description" content="CADjust connects AutoCAD with JAG3D, the open-source engine for least-squares adjustment of geodetic networks. Work in progress.">
+<meta name="description" content="CADjust connects AutoCAD with JAG3D, the open-source engine for least-squares adjustment of geodetic networks: import the field data, adjust, plan the network and check the setting-out accuracy in the drawing.">
 <link rel="canonical" href="https://cadjust.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared/drawing.css">
 <style>
 :root{
-  --bg:#f6f5f1; --surface:#ffffff; --ink:#18212b; --muted:#566170; --line:#dcdfe4;
-  --accent:#d9480f; --teal:#0b7285; --grid:rgba(24,33,43,.055);
+  --bg:#e9ebee; --canvas:#ffffff; --ink:#111820; --muted:#5d6876; --card:#ffffffee; --line:#d3d8de; --accent:#2563eb;
+  --cmd-bg:#ffffff; --cmd-ink:#111820; --tip-bg:#fffbe6; --tip-ink:#111820;
+  --d-grid:rgba(17,24,32,.06);
+  --r-bg:#dfe3e8; --r-panel:#f3f5f7; --r-ink:#1f2933; --r-muted:#6f7a87; --r-line:#cfd5dc;
+  --r-press:#2563eb; --r-press-bg:rgba(37,99,235,.12); --r-press-glow:rgba(37,99,235,.18);
+  --aci140:#007fff; --set1:#c9a800; --set2:#00a8b8; --set3:#0000ff;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#11151b; --surface:#19202a; --ink:#e9edf2; --muted:#9aa6b5; --line:#2a3441;
-    --accent:#ff7a45; --teal:#5fd3c8; --grid:rgba(233,237,242,.05);
-  }
+[data-theme=dark]{
+  --bg:#1a1f26; --canvas:#212830; --ink:#e6ebf1; --muted:#9aa5b2; --card:#151a20ee; --line:#323b46; --accent:#7aa7ff;
+  --cmd-bg:#151a20; --cmd-ink:#e6ebf1; --tip-bg:#2b333d; --tip-ink:#e6ebf1;
+  --d-grid:rgba(230,235,241,.05);
+  --r-bg:#2a313a; --r-panel:#323a44; --r-ink:#e1e6ec; --r-muted:#9aa4b0; --r-line:#3d4652;
+  --r-press:#7aa7ff; --r-press-bg:rgba(122,167,255,.16); --r-press-glow:rgba(122,167,255,.16);
+  --aci140:#3399ff; --set1:#ffff00; --set2:#00ffff; --set3:#5a6cff;
 }
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;grid-template-rows:1fr auto;color:var(--ink);
-  font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
-  -webkit-font-smoothing:antialiased;
-  background-color:var(--bg);
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-  background-size:32px 32px}
-main{display:grid;place-items:center;padding:48px 24px 24px;text-align:center}
-.scene{display:block;width:min(520px,100%);height:auto;margin:0 auto 8px}
-h1{font-size:clamp(52px,10vw,88px);line-height:1;letter-spacing:-.035em;margin:0 0 16px;font-weight:400}
-h1 b{font-weight:750}
-.sub{font-size:clamp(17px,2.4vw,21px);color:var(--muted);margin:0 auto 30px;max-width:26em;text-wrap:balance}
-.status{display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border:1px solid var(--line);
-  border-radius:999px;background:var(--surface);color:var(--teal);
-  font-size:13px;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
-.status i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block}
-footer{padding:20px 24px 28px;text-align:center;font-size:12.5px;color:var(--muted)}
-footer p{margin:0 auto;max-width:60em}
-
-/* the drawing: its resting state is the finished network */
-.sight{fill:none;stroke:var(--muted);stroke-width:1.3;opacity:.8;stroke-dasharray:1;stroke-dashoffset:0}
-.reference{fill:var(--ink)}
-.cross{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
-.centre{fill:var(--ink)}
-.ellipse{fill:var(--accent);fill-opacity:.13;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;
-  transform-box:fill-box;transform-origin:center;transform:rotate(-28deg) scale(.24)}
-
-/* each observation that arrives makes the confidence ellipse smaller */
-@media (prefers-reduced-motion: no-preference){
-  .s1{animation:arrive1 10s linear infinite}
-  .s2{animation:arrive2 10s linear infinite}
-  .s3{animation:arrive3 10s linear infinite}
-  .s4{animation:arrive4 10s linear infinite}
-  .ellipse{animation:tighten 10s ease-in-out infinite}
-  .status i{animation:pulse 2.4s ease-in-out infinite}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.workspace{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.titlebar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-size:13px;color:var(--muted)}
+.titlebar .brand{color:var(--ink);font-size:15px}.titlebar .brand b{font-weight:760}
+.theme{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--canvas);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.theme svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.canvas{flex:1;position:relative;background:var(--canvas);overflow:hidden}
+.canvas svg{position:absolute;inset:0}
+.cmdline{font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;background:var(--cmd-bg);color:var(--cmd-ink);border-top:1px solid var(--line);padding:8px 14px;min-height:62px}
+.cmdline div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdline .hist{color:var(--muted)}
+.cmdline .caret{display:inline-block;width:7px;height:14px;background:var(--cmd-ink);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+main{position:relative;z-index:1;pointer-events:none}
+main section{min-height:100vh;display:flex;align-items:center;justify-content:flex-start;padding:150px clamp(14px,3vw,40px) 100px}
+.card{pointer-events:auto;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;backdrop-filter:blur(8px);box-shadow:0 20px 40px -24px rgba(0,0,0,.35)}
+.hero .card{width:min(500px,100%)}
+h1{font-size:clamp(44px,6vw,72px);line-height:1;letter-spacing:-.04em;font-weight:400;margin:0 0 14px}
+h1 b{font-weight:760}
+h2{font-size:23px;line-height:1.2;margin:0 0 8px;font-weight:650}
+p{margin:0;color:var(--muted)}
+.cmd{display:inline-block;font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:var(--accent);margin-bottom:10px}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--canvas)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn[aria-disabled=true]{opacity:.55}
+.mail{margin-top:14px;font-size:14px}.mail a{color:var(--ink)}
+.legal{font-size:11.5px;line-height:1.45;margin-top:16px}
+/* the drawing of this version */
+.v6-mask{paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.cj-sight.is-dir{stroke:var(--aci4)}
+.cj-sight-label.is-dir{fill:var(--aci4)}
+/* the accuracy map of the setting-out elements with only "All elements, % of allowed" ticked in the
+   palette: the frame and title on CADJUST_TEST_MAP, the percentage on CADJUST_TEST_MAP_PERCENT
+   (ACI 140, the 100 % line red) */
+.v6-map rect,.v6-map .frame{fill:none;stroke:var(--aci140);stroke-width:1}
+.v6-map .title{fill:var(--aci7);font-size:12.5px}.v6-map .sub{fill:var(--aci7);font-size:10px}
+.v6-set path{fill:none;stroke-width:.8}.v6-set .thick{stroke-width:1.9}
+.v6-set text{font-size:9.5px}.v6-set circle{fill:none;stroke-width:1.6}
+.v6-set-1 path,.v6-set-1 circle{stroke:var(--set1)}.v6-set-1 text{fill:var(--set1)}
+.v6-set-2 path,.v6-set-2 circle{stroke:var(--set2)}.v6-set-2 text{fill:var(--set2)}
+.v6-set-3 path,.v6-set-3 circle{stroke:var(--set3)}.v6-set-3 text{fill:var(--set3)}
+.v6-set text.best{font-size:11px}
+.v6-percent path{fill:none;stroke:var(--aci140);stroke-width:1}
+.v6-percent .thick{stroke-width:2.2}
+.v6-percent .limit{stroke:var(--aci1);stroke-width:3}
+.v6-percent text{fill:var(--aci140);font-size:10px}
+.v6-percent text.limit{fill:var(--aci1);stroke:var(--canvas)}
+.v6-best circle,.v6-best path{fill:none;stroke:var(--aci3);stroke-width:2.2}
+.v6-best text{fill:var(--aci3);font-size:11px}
+.v6-ghost{stroke:var(--aci8);stroke-width:1.2;fill:none}
+.v6-drag-sight{stroke:var(--aci7);stroke-width:1;fill:none;opacity:.8}
+.v6-tip rect{fill:var(--tip-bg);stroke:var(--line)}
+.v6-tip text{fill:var(--tip-ink);font-size:11px}
+.v6-cursor path{stroke:var(--aci7);stroke-width:1;fill:none}
+/* setting-out: targets ACI 220, elements and their figures grey until checked, then green or red */
+.v6-target circle,.v6-target path{fill:none;stroke:#ff00bf;stroke-width:1.6}
+.v6-target text{fill:#ff00bf;font-size:13px}
+.v6-element{stroke:var(--aci8);stroke-width:1.2;fill:none}
+.v6-element-label{fill:var(--aci8);font-size:11px}
+.v6-figure{stroke:var(--aci8);stroke-width:1.2;fill:none}
+.is-pass{stroke:var(--aci3)!important}.is-fail{stroke:var(--aci1)!important}
+text.is-pass{fill:var(--aci3)!important;stroke:none!important}text.is-fail{fill:var(--aci1)!important;stroke:none!important}
+text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
+.v6-flag{stroke:var(--aci1);stroke-width:2.2;fill:none;stroke-dasharray:1;stroke-dashoffset:1}
+.v6-flag-label{fill:var(--aci1);font-size:11px}
+@media (max-width:700px){
+  /* the drawing keeps the upper part of the screen, the cards the lower */
+  .canvas svg{height:56%!important}
+  main section{align-items:flex-end;justify-content:center;padding:150px 10px 84px}
+  .card{padding:13px 16px;width:100%}
+  .cmd{font-size:10px;margin-bottom:7px}
+  h2{font-size:18px;margin-bottom:5px}
+  .card p{font-size:13.5px;line-height:1.45}
+  .cj-sight-label{display:none}
+  .cj-label,.v6-target text{font-size:19px!important}
+  .v6-element-label{font-size:14px}.v6-flag-label,.v6-best text{font-size:16px}
+  .v6-percent text,.v6-set text{font-size:14px}.v6-set text.best{font-size:15px}
+  .v6-map .title{font-size:14.5px}
+  .v6-map .sub{display:none}
+  .v6-tip text{font-size:11px}
 }
-@keyframes arrive1{0%,8%{stroke-dashoffset:1;opacity:.8}16%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
-@keyframes arrive2{0%,23%{stroke-dashoffset:1;opacity:.8}31%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
-@keyframes arrive3{0%,38%{stroke-dashoffset:1;opacity:.8}46%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
-@keyframes arrive4{0%,53%{stroke-dashoffset:1;opacity:.8}61%,90%{stroke-dashoffset:0;opacity:.8}97%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
-@keyframes tighten{
-  0%{opacity:0;transform:rotate(-28deg) scale(1)}
-  6%,16%{opacity:1;transform:rotate(-28deg) scale(1)}
-  21%,31%{transform:rotate(-28deg) scale(.72)}
-  36%,46%{transform:rotate(-28deg) scale(.5)}
-  51%,61%{transform:rotate(-28deg) scale(.34)}
-  66%,90%{opacity:1;transform:rotate(-28deg) scale(.24)}
-  97%{opacity:0;transform:rotate(-28deg) scale(.24)}
-  100%{opacity:0;transform:rotate(-28deg) scale(1)}
-}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 </style>
 </head>
 <body>
+<div class="workspace" aria-hidden="true">
+  <div class="titlebar"><span class="brand"><b>CAD</b>just</span><span>network.dwg</span><button class="theme" id="theme" type="button" aria-label="Theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button></div>
+  <div id="ribbon"></div>
+  <div class="canvas" id="canvas"><svg id="drawing"></svg></div>
+  <div class="cmdline"><div class="hist" id="hist">&nbsp;</div><div id="now">Command: <span class="caret"></span></div></div>
+</div>
 
-<main>
-  <div>
-    <svg class="scene" viewBox="0 0 480 300" role="img"
-         aria-label="A new point in a geodetic network: each observation that arrives makes its confidence ellipse smaller">
-      <path class="sight s1" pathLength="1" d="M60 240L240 150"/>
-      <path class="sight s2" pathLength="1" d="M400 50L240 150"/>
-      <path class="sight s3" pathLength="1" d="M80 60L240 150"/>
-      <path class="sight s4" pathLength="1" d="M420 250L240 150"/>
-
-      <ellipse class="ellipse" cx="240" cy="150" rx="120" ry="58"/>
-
-      <polygon class="reference" points="60,230 51,246 69,246"/>
-      <polygon class="reference" points="400,40 391,56 409,56"/>
-      <polygon class="reference" points="80,50 71,66 89,66"/>
-      <polygon class="reference" points="420,240 411,256 429,256"/>
-
-      <path class="cross" d="M240 122v18M240 160v18M212 150h18M250 150h18"/>
-      <circle class="centre" cx="240" cy="150" r="2.6"/>
-    </svg>
-
-    <h1><b>CAD</b>just</h1>
-    <p class="sub">Network adjustment in AutoCAD, powered by JAG3D</p>
-    <span class="status"><i></i>Work in progress</span>
-  </div>
+<main id="story">
+  <section class="hero" data-p="0.01" data-cmd="" data-line="">
+    <div class="card">
+      <h1><b>CAD</b>just</h1>
+      <p>Least-squares network adjustment for AutoCAD, powered by JAG3D. Free for everyone. Everything on this page is one real example, computed by JAG3D.</p>
+      <div class="buttons"><span class="btn main" aria-disabled="true">Public alpha soon</span><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
+    </div>
+  </section>
+  <section data-p="0.18" data-cmd="CADJUST_IMPORT_DATA" data-line="CADJUST_IMPORT_DATA">
+    <div class="card"><span class="cmd">Import data…</span><h2>The network in your drawing</h2><p>Points and sight lines from the instrument's files, each sight line labelled with what was measured from which station. N5 is reached by directions only — those lines are cyan.</p></div>
+  </section>
+  <section data-p="0.33" data-cmd="CADJUST_OPEN_JAG3D" data-line="CADJUST_OPEN_JAG3D">
+    <div class="card"><span class="cmd">JAG3D</span><h2>One distance does not fit</h2><p>JAG3D adjusts the network and tests every observation: the distance N4–N3 carries a gross error of +16.1 mm (detection limit 9.7 mm). It is drawn red, where you see it. The ellipses show the rest: N5, seen by directions alone, is weak.</p></div>
+  </section>
+  <section data-p="0.42" data-cmd="CADJUST_TARGET CADJUST_SETOUT_POINT" data-line="CADJUST_SETOUT_LINE">
+    <div class="card"><span class="cmd">Target · Point · Line</span><h2>What has to be set out</h2><p>Two points from the design drawing and the line between them, each with the client's requirement: K1 and K2 within ±7 mm, the line ±4 mm across, all at 95 %. Grey until a computation checks them.</p></div>
+  </section>
+  <section data-p="0.56" data-cmd="CADJUST_POINT CADJUST_SIGHTLINES" data-line="CADJUST_POINT New">
+    <div class="card"><span class="cmd">New point · Sight lines</span><h2>Plan the station for setting out</h2><p>Draw a test point and test sight lines to the targets, to the weak point and to a reference. Test points get TEST- in their name and stay on their own orange layers.</p></div>
+  </section>
+  <section data-p="0.68" data-cmd="CADJUST_RUN_TEST" data-line="CADJUST_RUN_TEST">
+    <div class="card"><span class="cmd">Run test</span><h2>Two pass, one fails</h2><p>The pre-analysis checks every element the way the client will: K1 4.8 ≤ 7.0, K2 5.9 ≤ 7.0 — but the line K1–K2 gives 4.5 &gt; 4.0 mm across. Red. Together, 114 % of the allowed.</p></div>
+  </section>
+  <section data-p="0.75" data-cmd="CADJUST_SIGHTLINES" data-line="CADJUST_TEST_MAP" data-prompt="Test point that moves on the map [Ellipse/Isolines/Clear] &lt;exit&gt;:">
+    <div class="card"><span class="cmd">Accuracy map → Setting-out elements → ☑ K1 pos ☑ K2 pos</span><h2>Map 1: the positions</h2><p id="mapPositions"></p></div>
+  </section>
+  <section data-p="0.81" data-cmd="CADJUST_SIGHTLINES" data-line="">
+    <div class="card"><span class="cmd">Accuracy map → ☑ K1–K2 line</span><h2>Map 2: the line</h2><p id="mapLine"></p></div>
+  </section>
+  <section data-p="0.87" data-cmd="CADJUST_SIGHTLINES" data-line="">
+    <div class="card"><span class="cmd">Accuracy map → ☑ All elements, % of allowed</span><h2>Map 3: all of them, in percent</h2><p id="mapAll"></p></div>
+  </section>
+  <section data-p="0.925" data-cmd="CADJUST_SIGHTLINES" data-line="CADJUST_TEST_DRAG" data-prompt="New place of TEST-1 (click puts it there, Esc leaves it):">
+    <div class="card"><span class="cmd">Sight lines → Live test → Drag…</span><h2>Drag it inside the red line</h2><p>While you drag, JAG3D computes every place under the mouse and the labels of the elements change colour as you go. Cross the 100 % line and the last red one turns green.</p></div>
+  </section>
+  <section data-p="0.965" data-cmd="CADJUST_RUN_TEST" data-line="">
+    <div class="card"><span class="cmd">Live test</span><h2>Set out from the right place</h2><p id="finalText">One click puts TEST-1 there. All three elements green, and N5 fixed on the way. You know where to stand before you load the car.</p></div>
+  </section>
+  <section data-p="1" data-cmd="" data-line="">
+    <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting it.</p>
+      <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><span class="btn" aria-disabled="true">Download soon</span></div>
+      <p class="mail">Questions: <a href="mailto:support@cadjust.org">support@cadjust.org</a></p>
+      <p class="legal">The network above is an example, adjusted by JAG3D; the ellipses, the flagged observation, the checks of the elements and the accuracy map are its real results. Autodesk and AutoCAD are registered trademarks of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk or by the authors of JAG3D.</p>
+    </div>
+  </section>
 </main>
 
-<footer>
-  <p>AutoCAD is a registered trademark of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk. JAG3D is free software by its own authors.</p>
-</footer>
+<script src="shared/network.js"></script>
+<script src="network-data.js"></script>
+<script>
+(function () {
+'use strict';
+const S = window.CADjustSite;
+const R = window.CADJUST_REAL;
+S.initTheme(document.getElementById('theme'));
+const ribbon = S.drawRibbon(document.getElementById('ribbon'));
 
+// ---- the drawing: the real example network (network-data.js holds JAG3D's numbers) -----------------
+const NS = 'http://www.w3.org/2000/svg';
+const W = 1000, H = 680, MM = 5;            // ellipse scale: 1 mm of a semi-axis = 5 drawing units
+const svg = document.getElementById('drawing');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+svg.setAttribute('preserveAspectRatio', 'xMaxYMid meet');
+// The view: the whole network first, then zoomed to the setting-out, at the end the whole again.
+const WHOLE = [-10, 85, 1070, 700], CLOSE = [390, 198, 640, 592];   // CLOSE: the map with its title
+svg.style.overflow = 'visible';
+svg.classList.add('cj-drawing', 'cj-text');
+const el = (name, attrs, parent) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => t * t * (3 - 2 * t);
+const part = (p, a, b) => ease(clamp((p - a) / (b - a)));
+const f1 = (v) => v.toFixed(1);
+const rotation = (azimuth) => azimuth - 90;  // azimuth of a from north → SVG rotation from +x
+
+const REF = { A1: [120, 500], A2: [890, 105], A3: [150, 110], A4: [930, 570] };
+const NEW = {}, TARGETS = {};
+for (const name of ['N1', 'N2', 'N3', 'N4', 'N5']) NEW[name] = [R.project.points[name].x, R.project.points[name].y];
+for (const name of ['K1', 'K2']) TARGETS[name] = [R.start.points[name].x, R.start.points[name].y];
+const SIGHTS = [
+  ['N1', 'A3'], ['N1', 'A1'], ['N1', 'N2', 'both'], ['N2', 'A3'], ['N2', 'A2'], ['N2', 'N3', 'both'],
+  ['N2', 'N4', 'both'], ['N2', 'N5', 'dir'], ['N3', 'N5', 'dir'], ['N3', 'N4', 'both'], ['N4', 'A1'],
+];
+const TEST_SIGHTS = ['N5', 'N3', 'A4', 'K1', 'K2'];
+const FIXED_TEST_SIGHTS = [['N4', 'K1']];
+const START = R.start.place, BEST = R.best.place;
+
+{
+  const grid = el('g', { class: 'cj-grid' }, svg);
+  for (let x = -2 * W; x <= 3 * W; x += 40) el('line', { x1: x, y1: -2 * H, x2: x, y2: 3 * H }, grid);
+  for (let y = -2 * H; y <= 3 * H; y += 40) el('line', { x1: -2 * W, y1: y, x2: 3 * W, y2: y }, grid);
+}
+const layers = {};
+['map', 'sights', 'labels', 'test', 'setout', 'ellipses', 'testEllipses', 'flag', 'points', 'drag'].forEach((k) => (layers[k] = el('g', {}, svg)));
+layers.map.classList.add('v6-map');
+
+let testAt = START;
+const at = (id) => (id === 'TEST-1' ? testAt : REF[id] || NEW[id] || TARGETS[id]);
+
+const sightNodes = SIGHTS.map(([a, b, kind]) => {
+  const [ax, ay] = at(a), [bx, by] = at(b);
+  const dir = kind === 'dir';
+  const path = el('path', { class: 'cj-sight' + (dir ? ' is-dir' : ''), pathLength: 1, d: `M${ax} ${ay}L${bx} ${by}` }, layers.sights);
+  const types = dir ? 'DIR' : 'DIR+HD';
+  const labels = [[a, b]].concat(kind === 'both' ? [[b, a]] : []).map(([s, t]) => {
+    const [sx, sy] = at(s), [tx, ty] = at(t);
+    const angle = Math.atan2(ty - sy, tx - sx) * 180 / Math.PI;
+    const text = el('text', { class: 'cj-sight-label' + (dir ? ' is-dir' : ''), 'text-anchor': 'middle',
+      transform: `translate(${f1((sx + tx) / 2)} ${f1((sy + ty) / 2)}) rotate(${f1(angle)}) translate(0 -3.5)` }, layers.labels);
+    text.textContent = `${s}→${t} ${types}`;
+    return text;
+  });
+  return { path, labels };
+});
+
+const F = R.project.flag;
+const flagLine = (() => {
+  const [ax, ay] = at(F.from), [bx, by] = at(F.to);
+  const path = el('path', { class: 'v6-flag', pathLength: 1, d: `M${ax} ${ay}L${bx} ${by}` }, layers.flag);
+  let angle = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+  if (angle > 90 || angle < -90) angle += 180;
+  const text = el('text', { class: 'v6-flag-label v6-mask', 'text-anchor': 'middle',
+    transform: `translate(${f1((ax + bx) / 2)} ${f1((ay + by) / 2)}) rotate(${f1(angle)}) translate(0 14)` }, layers.flag);
+  text.textContent = F.label;
+  return { path, text };
+})();
+
+const point = (cls, x, y, name, shape) => {
+  const g = el('g', { class: cls, transform: `translate(${x} ${y})` }, layers.points);
+  if (shape === 'square') el('rect', { x: -6, y: -6, width: 12, height: 12 }, g); else el('circle', { r: 6 }, g);
+  if (shape === 'plus') el('path', { d: 'M-6 0h12M0 -6v12' }, g);
+  el('text', { x: 10, y: -9, class: 'cj-label' }, g).textContent = name;
+  return g;
+};
+const refNodes = Object.entries(REF).map(([id, [x, y]]) => point('cj-ref', x, y, id, 'square'));
+const newNodes = Object.entries(NEW).map(([id, [x, y]]) => point('cj-new', x, y, id));
+const targetNodes = Object.entries(TARGETS).map(([id, [x, y]]) => point('v6-target', x, y, id, 'plus'));
+const ellipse = (layer, cls, p) =>
+  el('ellipse', { class: cls, cx: 0, cy: 0, rx: f1(p.a * MM), ry: f1(p.b * MM),
+                  transform: `translate(${p.x} ${p.y}) rotate(${f1(rotation(p.az))})` }, layer);
+const ellipseNodes = ['N1', 'N2', 'N3', 'N4', 'N5'].map((n) => ellipse(layers.ellipses, 'cj-ellipse', R.project.points[n]));
+
+// ---- setting-out: two point elements and the line, with their figures and labels --------------
+const [k1x, k1y] = TARGETS.K1, [k2x, k2y] = TARGETS.K2;
+const len = Math.hypot(k2x - k1x, k2y - k1y);
+const nx0 = -(k2y - k1y) / len, ny0 = (k2x - k1x) / len;      // across the line
+const mid = [(k1x + k2x) / 2, (k1y + k2y) / 2];
+const lineAngle = (() => { let a = Math.atan2(k2y - k1y, k2x - k1x) * 180 / Math.PI;
+  return (a > 90 || a < -90) ? a + 180 : a; })();
+// The elements in the order of R.start.elements: K1 point, K2 point, K1–K2 line. The figure of a
+// point is a circle of the allowed, of the line two rails; both at the ellipse scale.
+const elements = R.start.elements.map((e, i) => {
+  const parts = [];
+  let label;
+  if (e.kind === 'point') {
+    const [x, y] = TARGETS[e.id === 'e1' ? 'K1' : 'K2'];
+    parts.push(el('circle', { class: 'v6-figure', cx: x, cy: y, r: f1(e.figure * MM) }, layers.setout));
+    const first = e.id === 'e1';              // K1 under its circle, K2 on the right of its circle
+    label = el('text', { class: 'v6-element-label v6-mask', 'text-anchor': first ? 'middle' : 'start',
+      x: f1(first ? x : x + e.figure * MM + 6), y: f1(first ? y + e.figure * MM + 16 : y + 4) }, layers.setout);
+  } else {
+    const h = e.figure * MM;
+    parts.push(el('path', { class: 'v6-element', d: `M${k1x} ${k1y}L${k2x} ${k2y}` }, layers.setout));
+    [-1, 1].forEach((side) => parts.push(el('path', { class: 'v6-figure',
+      d: `M${f1(k1x + nx0 * h * side)} ${f1(k1y + ny0 * h * side)}L${f1(k2x + nx0 * h * side)} ${f1(k2y + ny0 * h * side)}` }, layers.setout)));
+    label = el('text', { class: 'v6-element-label v6-mask', 'text-anchor': 'middle',
+      transform: `translate(${f1(mid[0] - nx0 * (h + 8))} ${f1(mid[1] - ny0 * (h + 8))}) rotate(${f1(lineAngle)})` }, layers.setout);
+  }
+  return { ...e, index: i, parts, label };
+});
+const relative = el('ellipse', { class: 'cj-test-ellipse', cx: 0, cy: 0 }, layers.testEllipses);
+function setElements(state, checked) {
+  elements.forEach((e) => {
+    const s = state ? state.elements[e.index] : null;
+    const status = !checked ? '' : s.passed ? 'is-pass' : 'is-fail';
+    [...e.parts, e.label].forEach((n) => { n.classList.remove('is-pass', 'is-fail'); if (status) n.classList.add(status); });
+    e.label.textContent = checked ? s.text : `${e.name} ${e.requirement}`;
+  });
+}
+function setRelative(pair) {
+  relative.setAttribute('rx', f1(pair.a * MM));
+  relative.setAttribute('ry', f1(pair.b * MM));
+  relative.setAttribute('transform', `translate(${f1(mid[0])} ${f1(mid[1])}) rotate(${f1(rotation(pair.az))})`);
+}
+
+const testPoint = el('g', { class: 'cj-test-point' }, layers.points);
+el('circle', { r: 6 }, testPoint);
+el('text', { x: 10, y: -9, class: 'cj-label' }, testPoint).textContent = 'TEST-1';
+const testSights = TEST_SIGHTS.map(() => el('path', { class: 'cj-test-sight' }, layers.test));
+const fixedSights = FIXED_TEST_SIGHTS.map(([a, b]) => { const [ax, ay] = at(a), [bx, by] = at(b);
+  return el('path', { class: 'cj-test-sight', d: `M${ax} ${ay}L${bx} ${by}` }, layers.test); });
+const TEST_NAMES = ['N1', 'N2', 'N3', 'N4', 'N5', 'TEST-1', 'K1', 'K2'];
+const testEllipses = TEST_NAMES.map((name) => ({ name, node: el('ellipse', { class: 'cj-test-ellipse', cx: 0, cy: 0 }, layers.testEllipses) }));
+function showPreanalysis(which) {
+  testEllipses.forEach(({ name, node }) => {
+    const p = which.points[name];
+    node.setAttribute('rx', f1(p.a * MM));
+    node.setAttribute('ry', f1(p.b * MM));
+    const place = name === 'TEST-1' ? { x: testAt[0], y: testAt[1] } : p;
+    node.setAttribute('transform', `translate(${place.x} ${place.y}) rotate(${f1(rotation(p.az))})`);
+  });
+  setRelative(which.relative);
+}
+
+// ---- the accuracy map of the setting-out elements -------------------------------------------
+const M = R.map;
+function upsample(rows, factor) {
+  // Bicubic (Catmull-Rom) interpolation between the computed nodes: the field is smooth, so the
+  // isolines through it are smooth too; at every node the value is still exactly JAG3D's.
+  const rn = rows.length, cn = rows[0].length;
+  const atRC = (r, c) => rows[Math.max(0, Math.min(rn - 1, r))][Math.max(0, Math.min(cn - 1, c))];
+  const cubic = (p0, p1, p2, p3, t) => 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                                             + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  const out = [];
+  for (let j = 0; j <= (rn - 1) * factor; j++) {
+    const y = j / factor, j0 = Math.min(Math.floor(y), rn - 2), ty = y - j0;
+    const row = [];
+    for (let i = 0; i <= (cn - 1) * factor; i++) {
+      const x = i / factor, i0 = Math.min(Math.floor(x), cn - 2), tx = x - i0;
+      const cols = [-1, 0, 1, 2].map((dj) => cubic(atRC(j0 + dj, i0 - 1), atRC(j0 + dj, i0), atRC(j0 + dj, i0 + 1), atRC(j0 + dj, i0 + 2), tx));
+      row.push(cubic(cols[0], cols[1], cols[2], cols[3], ty));
+    }
+    out.push(row);
+  }
+  return out;
+}
+// A run of points as a smooth curve (Catmull-Rom through every other point, as cubic Béziers).
+function smoothPath(run) {
+  const closed = run.length > 3 && Math.hypot(run[0][0] - run[run.length - 1][0], run[0][1] - run[run.length - 1][1]) < 0.01;
+  let pts = run.filter((q, i) => i % 2 === 0 || i === run.length - 1);
+  if (closed) pts = pts.slice(0, -1);
+  const n = pts.length;
+  if (n < 2) return '';
+  const P = (i) => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+  let d = `M${f1(pts[0][0])} ${f1(pts[0][1])}`;
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    d += `C${f1(p1[0] + (p2[0] - p0[0]) / 6)} ${f1(p1[1] + (p2[1] - p0[1]) / 6)} ${f1(p2[0] - (p3[0] - p1[0]) / 6)} ${f1(p2[1] - (p3[1] - p1[1]) / 6)} ${f1(p2[0])} ${f1(p2[1])}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+const FACTOR = 2;   // the map has a node every 10 m; the curves smooth the rest
+// Marching squares over an upsampled grid: the runs (polylines) of one level.
+function runsOf(fine, level) {
+  const stepX = (M.x1 - M.x0) / (fine[0].length - 1), stepY = (M.y1 - M.y0) / (fine.length - 1);
+  const segments = [];
+  for (let j = 0; j + 1 < fine.length; j++) for (let i = 0; i + 1 < fine[0].length; i++) {
+    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+    const crossings = [];
+    for (let k = 0; k < 4; k++) {
+      const [i0, j0] = c[k], [i1, j1] = c[(k + 1) % 4];
+      const v0 = fine[j0][i0], v1 = fine[j1][i1];
+      if ((v0 < level) !== (v1 < level)) {
+        const t = (level - v0) / (v1 - v0);
+        crossings.push([+(M.x0 + (i0 + (i1 - i0) * t) * stepX).toFixed(2), +(M.y0 + (j0 + (j1 - j0) * t) * stepY).toFixed(2)]);
+      }
+    }
+    for (let k = 0; k + 1 < crossings.length; k += 2) segments.push([crossings[k], crossings[k + 1]]);
+  }
+  const key = (q) => q[0] + ',' + q[1];
+  const ends = new Map();
+  segments.forEach((s, n) => s.forEach((q) => { const k = key(q); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(n); }));
+  const used = new Set(), runs = [];
+  segments.forEach((s, n) => {
+    if (used.has(n)) return;
+    used.add(n);
+    const run = [s[0], s[1]];
+    for (const forward of [true, false]) {
+      for (;;) {
+        const tip = forward ? run[run.length - 1] : run[0];
+        const next = (ends.get(key(tip)) || []).find((m) => !used.has(m));
+        if (next === undefined) break;
+        used.add(next);
+        const [a, b] = segments[next];
+        const q = key(a) === key(tip) ? b : a;
+        if (forward) run.push(q); else run.unshift(q);
+      }
+    }
+    runs.push(run);
+  });
+  return runs;
+}
+// Isolines of a grid into `layer`: a path per level with the value on its longest run.
+function isolines(layer, rows, spacing, label, options) {
+  const fine = upsample(rows, FACTOR), flat = fine.flat();
+  const levels = [];
+  for (let v = Math.ceil(Math.min(...flat) / spacing) * spacing; v < Math.max(...flat); v += spacing) levels.push(+v.toFixed(4));
+  return levels.map((level) => {
+    const runs = runsOf(fine, level);
+    const limit = options.limit !== undefined && Math.abs(level - options.limit) < 1e-9;
+    const thick = options.thickEvery && Math.abs(level / options.thickEvery - Math.round(level / options.thickEvery)) < 1e-6;
+    const g = el('g', {}, layer);
+    el('path', { d: runs.map(smoothPath).join(''),
+                 class: limit ? 'limit' : thick ? 'thick' : '' }, g);
+    const run = runs.reduce((a, b) => (b.length > a.length ? b : a), []);
+    if (run.length > 6) {
+      const m = Math.floor(run.length / 2), a = run[m - 1], b = run[m + 1];
+      let angle = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      if (angle > 90) angle -= 180; else if (angle < -90) angle += 180;
+      const t = el('text', { class: 'v6-mask' + (limit ? ' limit' : ''), 'text-anchor': 'middle', 'dominant-baseline': 'central',
+        transform: `translate(${f1(run[m][0])} ${f1(run[m][1])}) rotate(${f1(angle)})` }, g);
+      t.textContent = label(level);
+    }
+    return g;
+  });
+}
+// The spacing of the set isolines as the surveyor gives it in the palette: one for every set.
+// (Each set's own automatic spacing would draw K1, which changes only 0.7 mm over the whole
+// map, every 0.1 mm.)
+const SPACING = 0.5;
+const frame = el('rect', { x: M.x0, y: M.y0, width: M.x1 - M.x0, height: M.y1 - M.y0 }, layers.map);
+const title = el('g', {}, layers.map);
+el('text', { x: M.x0, y: M.y0 - 22, class: 'title' }, title).textContent = 'ACCURACY MAP: setting-out elements (mm, %) when TEST-1 moves';
+el('text', { x: M.x0, y: M.y0 - 8, class: 'sub' }, title).textContent =
+  `isolines every ${SPACING} mm (thick every ${SPACING * 5} mm), percentage every ${M.percent_spacing} % (100 % red), now ${Math.round(R.start.percent)} %, grid ${M.step} m`;
+// A set of isolines per element component, each on its layer in its colour, with the best place
+// of the set (a small circle and "best K1 pos 4.4 mm", as the program writes it).
+const decimalsOf = (spacing) => ((String(spacing).split('.')[1]) || '').length;
+const setLayers = M.sets.map((set, n) => {
+  const layer = el('g', { class: `v6-set v6-set-${n + 1}` }, layers.map);
+  const decimals = decimalsOf(SPACING);
+  isolines(layer, set.values, SPACING, (v) => `${v.toFixed(decimals)} mm`, { thickEvery: SPACING * 5 });
+  const b = set.best, r = 5;
+  el('circle', { cx: b.x, cy: b.y, r }, layer);
+  el('text', { class: 'best v6-mask', x: f1(b.x + r * 1.2), y: f1(b.y + r * 1.2 + 10) }, layer).textContent =
+    `best ${set.name} ${b.value.toFixed(1)} mm`;
+  return layer;
+});
+const percentLayer = el('g', { class: 'v6-percent' }, layers.map);
+const percentParts = isolines(percentLayer, M.percent, M.percent_spacing, (v) => `${Math.round(v)} %`, { limit: 100, thickEvery: M.percent_spacing * 5 });
+const best = el('g', { class: 'v6-best', transform: `translate(${M.best.x} ${M.best.y})` }, layers.map);
+el('circle', { r: 8 }, best);
+el('path', { d: 'M-8 0h16M0 -8v16' }, best);
+el('text', { x: -12, y: -12, 'text-anchor': 'end', class: 'v6-mask' }, best).textContent = `best all elements ${Math.round(M.best.value)} %`;
+const startLargest = Math.max(...Object.values(R.start.points).map((p) => p.a));
+
+// Real values at any place, interpolated between the computed nodes.
+function onGrid(rows, x, y) {
+  const cx = clamp((x - M.x0) / (M.x1 - M.x0)) * (M.columns - 1);
+  const cy = clamp((y - M.y0) / (M.y1 - M.y0)) * (M.rows - 1);
+  const i = Math.min(Math.floor(cx), M.columns - 2), j = Math.min(Math.floor(cy), M.rows - 2);
+  const tx = cx - i, ty = cy - j;
+  return (rows[j][i] * (1 - tx) + rows[j][i + 1] * tx) * (1 - ty)
+       + (rows[j + 1][i] * (1 - tx) + rows[j + 1][i + 1] * tx) * ty;
+}
+function nameAt(x, y) {
+  const i = Math.round(clamp((x - M.x0) / (M.x1 - M.x0)) * (M.columns - 1));
+  const j = Math.round(clamp((y - M.y0) / (M.y1 - M.y0)) * (M.rows - 1));
+  return M.names[j][i];
+}
+// The check of the elements at a place between the nodes: the values of the sets interpolated,
+// each against its tolerance, with the text in the form of the program's label.
+const TOLERANCE = elements.map((e) => parseFloat(e.requirement.match(/[\d.]+/)[0]));   // "±7.0 mm (95 %)" → 7
+function elementsAt(x, y) {
+  return { elements: elements.map((e, i) => {
+    const value = onGrid(M.sets[i].values, x, y), tol = TOLERANCE[i];
+    const passed = value <= tol;
+    const word = e.kind === 'point' ? `${e.id === 'e1' ? 'K1' : 'K2'} pos` : 'K1–K2 line';
+    return { value, passed, text: `${word} ${value.toFixed(1)} ${passed ? '≤' : '>'} ${tol.toFixed(1)} mm` };
+  }) };
+}
+
+// ---- dragging: shown on the screen only ---------------------------------------------------------
+const ghost = el('path', { class: 'v6-ghost' }, layers.drag);
+const dragSights = TEST_SIGHTS.map(() => el('path', { class: 'v6-drag-sight' }, layers.drag));
+const mouse = el('g', { class: 'cj-test-point' }, layers.drag);
+el('circle', { r: 4 }, mouse);
+const cursor = el('g', { class: 'v6-cursor' }, layers.drag);
+el('path', { d: 'M-22 0h17M5 0h17M0 -22v17M0 5v17M-4 -4h8v8h-8z' }, cursor);
+const tip = el('g', { class: 'v6-tip' }, layers.drag);
+const tipBox = el('rect', { rx: 3, width: 220, height: 36 }, tip);
+const tipA = el('text', { x: 7, y: 14 }, tip), tipB = el('text', { x: 7, y: 29 }, tip);
+
+// The mouse goes from the start, with a small detour, to the best place of all elements.
+function dragAt(t) {
+  const u = ease(t);
+  const dx = BEST[0] - START[0], dy = BEST[1] - START[1], d = Math.hypot(dx, dy) || 1;
+  const bend = Math.sin(u * Math.PI) * 28;
+  return [START[0] + dx * u - dy / d * bend, START[1] + dy * u + dx / d * bend];
+}
+
+function set(p) {
+  // In to the setting-out and the area of the map from the targets on, out to the whole network at the end.
+  const zoom = part(p, 0.33, 0.39) * (1 - part(p, 0.972, 1));
+  svg.setAttribute('viewBox', WHOLE.map((v, i) => f1(v + (CLOSE[i] - v) * zoom)).join(' '));
+  const shown = part(p, 0.03, 0.1), drawn = part(p, 0.1, 0.2), adjusted = part(p, 0.21, 0.27);
+  const flag = part(p, 0.27, 0.32), targets = part(p, 0.35, 0.41);
+  const put = part(p, 0.46, 0.49), sights = part(p, 0.49, 0.55), test = part(p, 0.6, 0.66);
+  const map = part(p, 0.7, 0.745), drag = clamp((p - 0.885) / (0.95 - 0.885)), placed = part(p, 0.95, 0.962);
+  // The ticks of the palette: the positions, then the line, then the percentage of all elements.
+  const toLine = part(p, 0.775, 0.805), toAll = part(p, 0.835, 0.865);
+
+  const all = refNodes.concat(newNodes);
+  all.forEach((g, i) => (g.style.opacity = clamp(shown * all.length - i)));
+  sightNodes.forEach((s, i) => {
+    const t = clamp(drawn * (sightNodes.length + 2) / 3 - i / 3);
+    s.path.style.strokeDashoffset = 1 - t;
+    s.labels.forEach((l) => (l.style.opacity = clamp((t - 0.7) / 0.3)));
+  });
+  ellipseNodes.forEach((e) => (e.style.opacity = adjusted));
+  flagLine.path.style.strokeDashoffset = 1 - flag;
+  flagLine.path.style.opacity = flag > 0 ? 1 : 0;
+  flagLine.text.style.opacity = flag;
+
+  targetNodes.forEach((g, i) => (g.style.opacity = clamp(targets * 2 - i * 0.5)));
+  elements.forEach((e, i) => { const o = clamp(targets * 3 - 1 - i * 0.5); [...e.parts, e.label].forEach((n) => (n.style.opacity = o)); });
+  relative.style.opacity = test;
+
+  const dragging = drag > 0 && placed === 0;
+  testAt = placed > 0 ? BEST : START;
+  const [px, py] = testAt;
+  testPoint.setAttribute('transform', `translate(${px} ${py})`);
+  testPoint.style.opacity = put;
+  testSights.forEach((path, i) => {
+    const [bx, by] = at(TEST_SIGHTS[i]);
+    const t = clamp(sights * 1.8 - i * 0.2);
+    path.setAttribute('d', `M${px} ${py}L${f1(px + (bx - px) * t)} ${f1(py + (by - py) * t)}`);
+    path.style.opacity = t > 0 ? 1 : 0;
+  });
+  fixedSights.forEach((path) => (path.style.opacity = sights > 0.5 ? 1 : 0));
+  const state = placed > 0 ? R.best : R.start;
+  if (test > 0) showPreanalysis(state);
+  if (!dragging) setElements(state, test > 0);
+  testEllipses.forEach(({ node }) => (node.style.opacity = test * (placed > 0 ? Math.max(placed, 0.4) : 1)));
+  layers.testEllipses.style.opacity = dragging ? 0.35 : 1;
+
+  // The map: frame and title, then the percentage with the red 100 % line; the network steps back.
+  layers.map.style.opacity = map > 0 ? 1 : 0;
+  frame.style.opacity = title.style.opacity = map;
+  const back = 1 - 0.62 * map;
+  [layers.sights, layers.labels, layers.ellipses, layers.flag].forEach((g) => (g.style.opacity = back));
+  setLayers[0].style.opacity = setLayers[1].style.opacity = map * (1 - toLine);
+  setLayers[2].style.opacity = toLine * (1 - toAll);
+  percentParts.forEach((g, i) => (g.style.opacity = clamp(toAll * (percentParts.length + 2) - i)));
+  best.style.opacity = clamp(toAll * 3 - 2);
+
+  layers.drag.style.opacity = dragging ? 1 : 0;
+  if (dragging) {
+    const [mx, my] = dragAt(drag);
+    ghost.setAttribute('d', `M${START[0]} ${START[1]}L${f1(mx)} ${f1(my)}`);
+    dragSights.forEach((path, i) => { const [bx, by] = at(TEST_SIGHTS[i]); path.setAttribute('d', `M${bx} ${by}L${f1(mx)} ${f1(my)}`); });
+    mouse.setAttribute('transform', `translate(${f1(mx)} ${f1(my)})`);
+    cursor.setAttribute('transform', `translate(${f1(mx)} ${f1(my)})`);
+    const own = onGrid(M.test1, mx, my), largest = onGrid(M.largest, mx, my);
+    const wasOwn = R.start.points['TEST-1'].a;
+    tipA.textContent = `TEST-1: a ${own.toFixed(2)} mm (was ${wasOwn.toFixed(2)})`;
+    tipB.textContent = `Largest a ${largest.toFixed(2)} mm, ${nameAt(mx, my)} (was ${startLargest.toFixed(2)})`;
+    const tw = Math.max(tipA.getComputedTextLength(), tipB.getComputedTextLength()) + 14;
+    tipBox.setAttribute('width', tw);
+    const tx = mx + 16 + tw > W ? mx - 16 - tw : mx + 16;
+    tip.setAttribute('transform', `translate(${f1(tx)} ${f1(Math.min(my + 14, H - 42))})`);
+    setElements(elementsAt(mx, my), true);
+  }
+}
+
+// ---- the command line: a command is typed, then its first prompt waits -------------------------
+const hist = document.getElementById('hist'), now = document.getElementById('now');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shownSection = null, timer = null;
+function command(section) {
+  if (section === shownSection) return;
+  shownSection = section;
+  clearInterval(timer); clearTimeout(timer);
+  const line = section.dataset.line || '', prompt = section.dataset.prompt || '';
+  const show = (typed) => { now.textContent = typed; now.insertAdjacentHTML('beforeend', '<span class="caret"></span>'); };
+  const finish = () => { hist.textContent = 'Command: ' + line; show(prompt ? prompt + ' ' : 'Command: '); };
+  if (!line) { show('Command: '); return; }
+  if (reduce) { finish(); return; }
+  let i = 0;
+  timer = setInterval(() => {
+    show('Command: ' + line.slice(0, ++i));
+    if (i >= line.length) { clearInterval(timer); timer = setTimeout(finish, 450); }
+  }, 32);
+}
+
+// The cards of the three maps carry the real numbers: each set's best place, and how every
+// element and the percentage stand there.
+const [S1, S2, S3] = M.sets, mm = (v) => v.toFixed(1);
+const range = (k) => { const v = M.sets[k].values.flat(); return `${mm(Math.min(...v))}–${mm(Math.max(...v))}`; };
+const valuesAt = (b) => `K1 ${mm(b.values[0])}, K2 ${mm(b.values[1])}, line ${mm(b.values[2])} mm`;
+document.getElementById('mapPositions').textContent =
+  `The map puts TEST-1 on every node of a grid, every ${M.step} m, and checks each element there. `
+  + `Each element has its own isolines. K1 hardly cares where TEST-1 stands: ${range(0)} mm over the whole map. `
+  + `K2 does: ${range(1)} mm, best at the cyan circle. At the best place for K1 (yellow) the line fails: ${valuesAt(S1.best)}.`;
+document.getElementById('mapLine').textContent =
+  `The line is best between K1 and K2, ${mm(S3.best.value)} mm across. There every element passes, `
+  + `but K2 is close to its limit: ${valuesAt(S3.best)}, ${Math.round(S3.best.percent)} % of the allowed.`;
+document.getElementById('mapAll').textContent =
+  'For every place the worst element, as a percentage of its requirement. Inside the red 100 % line everything passes. '
+  + `The green cross is the best balance of all three: ${valuesAt(M.best)}, ${Math.round(M.best.value)} %.`;
+
+// The final card carries the real numbers of the chosen place.
+document.getElementById('finalText').textContent =
+  `One click puts TEST-1 there: ${R.best.elements.map((e) => e.text.replace(' mm', '')).join(', ')} mm — `
+  + `${Math.round(R.best.percent)} % of the allowed, all green. N5: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm on the way. `
+  + 'You know where to stand before you load the car.';
+
+const story = document.getElementById('story'), canvas = document.getElementById('canvas');
+function clipStory() {
+  const c = canvas.getBoundingClientRect(), m = story.getBoundingClientRect();
+  story.style.clipPath = `inset(${f1(c.top - m.top)}px 0 ${f1(m.bottom - c.bottom)}px 0)`;
+}
+addEventListener('resize', clipStory);
+
+S.driveByScroll([...document.querySelectorAll('main section')], (p, section) => {
+  clipStory();
+  set(p);
+  ribbon.press(section.dataset.cmd);
+  command(section);
+});
+})();
+</script>
 </body>
 </html>
