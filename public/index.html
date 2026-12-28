@@ -111,10 +111,16 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   .cmd{font-size:clamp(11px,.72vw,14px);margin-bottom:14px}
   .btn{font-size:clamp(14px,.9vw,17px);padding:12px 22px}
 }
+#caption{display:none}
+.facts{margin-top:10px;font-size:13.5px}
+.maker{margin-top:12px;font-size:13.5px}
 @media (max-width:700px){
-  /* the drawing keeps the upper part of the screen, the cards the lower */
-  .canvas svg{height:56%!important}
-  main section{align-items:flex-end;justify-content:center;padding:150px 10px 84px}
+  /* the drawing keeps the upper part of the screen; the card of the step stands still under it
+     (#caption), the cards in the story only scroll, unseen */
+  main .card{opacity:0}
+  main section{padding:0 10px}
+  #caption{display:block;position:fixed;left:10px;right:10px;z-index:2;pointer-events:auto}
+  #caption .card{width:100%;opacity:1}
   .card{padding:13px 16px;width:100%}
   .cmd{font-size:10px;margin-bottom:7px}
   h2{font-size:18px;margin-bottom:5px}
@@ -137,12 +143,14 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   <div class="cmdline"><div class="hist" id="hist">&nbsp;</div><div id="now">Command: <span class="caret"></span></div></div>
 </div>
 
+<div id="caption" aria-hidden="true"></div>
 <main id="story">
   <section class="hero" data-p="0.01" data-cmd="" data-line="">
     <div class="card">
       <h1><b>CAD</b>just</h1>
       <p>Least-squares network adjustment for AutoCAD, powered by JAG3D. Free for everyone. Everything on this page is one real example, computed by JAG3D.</p>
-      <div class="buttons"><span class="btn main" aria-disabled="true">Public alpha soon</span><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
+      <p class="facts">For AutoCAD 2027 on Windows (not AutoCAD LT). Open source under GPL v3, like JAG3D, from the first release.</p>
+      <div class="buttons"><a class="btn main" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when the alpha is out</a><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
     </div>
   </section>
   <section data-p="0.18" data-cmd="CADJUST_IMPORT_DATA" data-line="CADJUST_IMPORT_DATA">
@@ -177,7 +185,8 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   </section>
   <section data-p="1" data-cmd="" data-line="">
     <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting it.</p>
-      <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><span class="btn" aria-disabled="true">Download soon</span></div>
+      <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><a class="btn" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when it is out</a></div>
+      <p class="maker">Made by a surveyor, for surveyors.</p>
       <p class="mail">Questions: <a href="mailto:support@cadjust.org">support@cadjust.org</a></p>
       <p class="legal">The network above is an example, adjusted by JAG3D; the ellipses, the flagged observation, the checks of the elements and the accuracy map are its real results. Autodesk and AutoCAD are registered trademarks of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk or by the authors of JAG3D.</p>
     </div>
@@ -522,7 +531,8 @@ function set(p) {
   // In to the setting-out and the area of the map from the targets on, out to the whole network at the end.
   const zoom = part(p, 0.33, 0.39) * (1 - part(p, 0.972, 1));
   svg.setAttribute('viewBox', WHOLE.map((v, i) => f1(v + (CLOSE[i] - v) * zoom)).join(' '));
-  const shown = part(p, 0.03, 0.1), drawn = part(p, 0.1, 0.2), adjusted = part(p, 0.21, 0.27);
+  // The points and sight lines are on the first screen; Import data… adds what was measured.
+  const shown = 1, drawn = 1, labelled = part(p, 0.1, 0.2), adjusted = part(p, 0.21, 0.27);
   const flag = part(p, 0.27, 0.32), targets = part(p, 0.35, 0.41);
   const put = part(p, 0.46, 0.49), sights = part(p, 0.49, 0.55), test = part(p, 0.6, 0.66);
   const map = part(p, 0.7, 0.745), drag = clamp((p - 0.885) / (0.95 - 0.885)), placed = part(p, 0.95, 0.962);
@@ -534,7 +544,7 @@ function set(p) {
   sightNodes.forEach((s, i) => {
     const t = clamp(drawn * (sightNodes.length + 2) / 3 - i / 3);
     s.path.style.strokeDashoffset = 1 - t;
-    s.labels.forEach((l) => (l.style.opacity = clamp((t - 0.7) / 0.3)));
+    s.labels.forEach((l) => (l.style.opacity = labelled));
   });
   ellipseNodes.forEach((e) => (e.style.opacity = adjusted));
   flagLine.path.style.strokeDashoffset = 1 - flag;
@@ -631,7 +641,7 @@ document.getElementById('mapAll').textContent =
 // The final card carries the real numbers of the chosen place.
 document.getElementById('finalText').textContent =
   `One click puts TEST-1 there: ${R.best.elements.map((e) => e.text.replace(' mm', '')).join(', ')} mm — `
-  + `${Math.round(R.best.percent)} % of the allowed, all green. N5: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm on the way. `
+  + `${Math.round(R.best.percent)} % of the allowed, all green. The test sight line to N5 makes the weak point strong too: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm. `
   + 'You know where to stand before you load the car.';
 
 const story = document.getElementById('story'), canvas = document.getElementById('canvas');
@@ -641,8 +651,31 @@ function clipStory() {
 }
 addEventListener('resize', clipStory);
 
-S.driveByScroll([...document.querySelectorAll('main section')], (p, section) => {
+// On a phone the card of the step stands under the drawing (#caption) and the drawing takes the
+// height above it, so the text never covers what it speaks about.
+const caption = document.getElementById('caption'), phone = matchMedia('(max-width: 700px)');
+const cmdline = document.querySelector('.cmdline');
+let captionOf = null;
+function placeCaption(section) {
+  if (!phone.matches) { svg.style.height = ''; return; }
+  if (section !== captionOf) { captionOf = section; caption.innerHTML = section.querySelector('.card').outerHTML; }
+  const bottom = cmdline.getBoundingClientRect().height + 8;
+  caption.style.bottom = bottom + 'px';
+  const c = canvas.getBoundingClientRect();
+  const free = innerHeight - bottom - caption.getBoundingClientRect().height - 8 - c.top;
+  svg.style.height = Math.max(160, free) + 'px';
+}
+
+const sections = [...document.querySelectorAll('main section')];
+// The caption follows the drawing: a step's card comes when the story is 30 % of the way from the
+// step before, about where the drawing starts to show that step.
+const stepAt = (p) => sections.reduce((a, s, i) => {
+  const from = i ? +sections[i - 1].dataset.p : 0;
+  return p >= from + 0.3 * (+s.dataset.p - from) ? s : a;
+}, sections[0]);
+S.driveByScroll(sections, (p, section) => {
   clipStory();
+  placeCaption(stepAt(p));
   set(p);
   ribbon.press(section.dataset.cmd);
   command(section);
