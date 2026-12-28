@@ -102,6 +102,8 @@ text.is-pass{fill:var(--aci3)!important;stroke:none!important}text.is-fail{fill:
 text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
 .v6-flag{stroke:var(--aci1);stroke-width:2.2;fill:none;stroke-dasharray:1;stroke-dashoffset:1}
 .v6-flag-label{fill:var(--aci1);font-size:11px}
+.facts{margin-top:10px;font-size:13.5px}
+.maker{margin-top:12px;font-size:13.5px}
 @media (min-width:1300px){
   /* on a large screen the cards grow with it, so the text reads at the same distance as the drawing */
   .card{width:clamp(380px,27vw,560px);padding:clamp(20px,1.6vw,30px) clamp(22px,1.8vw,34px);border-radius:14px}
@@ -115,6 +117,12 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   /* the drawing keeps the upper part of the screen, the cards the lower */
   .canvas svg{height:56%!important}
   main section{align-items:flex-end;justify-content:center;padding:150px 10px 84px}
+  /* The first and the last card stand on the command line even while the browser shows its address
+     bar: 100vh is the screen without the bar, 100svh with it, and the difference lifts the card. */
+  main section.hero,main section:last-child{padding-bottom:calc(84px + 100lvh - 100svh)}
+  /* the last card fits between the ribbon and the command line of a small phone too */
+  .card .maker,.card .mail{margin-top:8px}
+  .card .legal{font-size:11px;line-height:1.35;margin-top:10px}
   .card{padding:13px 16px;width:100%}
   .cmd{font-size:10px;margin-bottom:7px}
   h2{font-size:18px;margin-bottom:5px}
@@ -142,7 +150,8 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
     <div class="card">
       <h1><b>CAD</b>just</h1>
       <p>Least-squares network adjustment for AutoCAD, powered by JAG3D. Free for everyone. Everything on this page is one real example, computed by JAG3D.</p>
-      <div class="buttons"><span class="btn main" aria-disabled="true">Public alpha soon</span><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
+      <p class="facts">For AutoCAD 2027 on Windows (not AutoCAD LT). Open source under GPL v3, like JAG3D, from the first release.</p>
+      <div class="buttons"><a class="btn main" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when the alpha is out</a><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
     </div>
   </section>
   <section data-p="0.18" data-cmd="CADJUST_IMPORT_DATA" data-line="CADJUST_IMPORT_DATA">
@@ -177,7 +186,8 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   </section>
   <section data-p="1" data-cmd="" data-line="">
     <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting it.</p>
-      <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><span class="btn" aria-disabled="true">Download soon</span></div>
+      <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><a class="btn" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when it is out</a></div>
+      <p class="maker">Made by a surveyor, for surveyors.</p>
       <p class="mail">Questions: <a href="mailto:support@cadjust.org">support@cadjust.org</a></p>
       <p class="legal">The network above is an example, adjusted by JAG3D; the ellipses, the flagged observation, the checks of the elements and the accuracy map are its real results. Autodesk and AutoCAD are registered trademarks of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk or by the authors of JAG3D.</p>
     </div>
@@ -522,7 +532,8 @@ function set(p) {
   // In to the setting-out and the area of the map from the targets on, out to the whole network at the end.
   const zoom = part(p, 0.33, 0.39) * (1 - part(p, 0.972, 1));
   svg.setAttribute('viewBox', WHOLE.map((v, i) => f1(v + (CLOSE[i] - v) * zoom)).join(' '));
-  const shown = part(p, 0.03, 0.1), drawn = part(p, 0.1, 0.2), adjusted = part(p, 0.21, 0.27);
+  // The points and sight lines are on the first screen; Import data… adds what was measured.
+  const shown = 1, drawn = 1, labelled = part(p, 0.1, 0.2), adjusted = part(p, 0.21, 0.27);
   const flag = part(p, 0.27, 0.32), targets = part(p, 0.35, 0.41);
   const put = part(p, 0.46, 0.49), sights = part(p, 0.49, 0.55), test = part(p, 0.6, 0.66);
   const map = part(p, 0.7, 0.745), drag = clamp((p - 0.885) / (0.95 - 0.885)), placed = part(p, 0.95, 0.962);
@@ -534,7 +545,7 @@ function set(p) {
   sightNodes.forEach((s, i) => {
     const t = clamp(drawn * (sightNodes.length + 2) / 3 - i / 3);
     s.path.style.strokeDashoffset = 1 - t;
-    s.labels.forEach((l) => (l.style.opacity = clamp((t - 0.7) / 0.3)));
+    s.labels.forEach((l) => (l.style.opacity = labelled));
   });
   ellipseNodes.forEach((e) => (e.style.opacity = adjusted));
   flagLine.path.style.strokeDashoffset = 1 - flag;
@@ -631,7 +642,7 @@ document.getElementById('mapAll').textContent =
 // The final card carries the real numbers of the chosen place.
 document.getElementById('finalText').textContent =
   `One click puts TEST-1 there: ${R.best.elements.map((e) => e.text.replace(' mm', '')).join(', ')} mm — `
-  + `${Math.round(R.best.percent)} % of the allowed, all green. N5: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm on the way. `
+  + `${Math.round(R.best.percent)} % of the allowed, all green. The test sight line to N5 makes the weak point strong too: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm. `
   + 'You know where to stand before you load the car.';
 
 const story = document.getElementById('story'), canvas = document.getElementById('canvas');
