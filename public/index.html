@@ -37,13 +37,17 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.workspace{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
-.titlebar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-size:13px;color:var(--muted)}
+/* Three layers: the drawing under the cards, the bars over them. The cards slide under the ribbon and
+   the command line by themselves, so nothing has to be cut while the page scrolls. */
+.drawing{position:fixed;left:0;right:0;top:0;height:100vh;z-index:0;background:var(--canvas);overflow:hidden}
+.drawing svg{position:absolute;inset:0}
+.workspace{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;pointer-events:none}
+.workspace>*{pointer-events:auto}
+.titlebar{background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-size:13px;color:var(--muted)}
 .titlebar .brand{color:var(--ink);font-size:15px}.titlebar .brand b{font-weight:760}
 .theme{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--canvas);color:var(--ink);cursor:pointer;display:grid;place-items:center}
 .theme svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
-.canvas{flex:1;position:relative;background:var(--canvas);overflow:hidden}
-.canvas svg{position:absolute;inset:0}
+.workspace>.canvas{flex:1;pointer-events:none}
 .cmdline{font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;background:var(--cmd-bg);color:var(--cmd-ink);border-top:1px solid var(--line);padding:8px 14px;min-height:62px}
 .cmdline div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmdline .hist{color:var(--muted)}
@@ -115,11 +119,13 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
 }
 @media (max-width:700px){
   /* the drawing keeps the upper part of the screen, the cards the lower */
-  .canvas svg{height:56%!important}
-  main section{align-items:flex-end;justify-content:center;padding:150px 10px 84px}
+  .drawing svg{height:56%!important}
+  /* Shorter steps on a phone: less scrolling, and the drawing, which follows the scroll, moves faster.
+     The first and the last step keep the whole screen: the story starts and ends on them. */
+  main section{min-height:65vh;align-items:flex-end;justify-content:center;padding:150px 10px 84px}
   /* The first and the last card stand on the command line even while the browser shows its address
      bar: 100vh is the screen without the bar, 100svh with it, and the difference lifts the card. */
-  main section.hero,main section:last-child{padding-bottom:calc(84px + 100lvh - 100svh)}
+  main section.hero,main section:last-child{min-height:100vh;padding-bottom:calc(84px + 100lvh - 100svh)}
   /* the last card fits between the ribbon and the command line of a small phone too */
   .card .maker,.card .mail{margin-top:8px}
   .card .legal{font-size:11px;line-height:1.35;margin-top:10px}
@@ -138,10 +144,11 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
 </style>
 </head>
 <body>
+<div class="drawing" id="drawing-layer" aria-hidden="true"><svg id="drawing"></svg></div>
 <div class="workspace" aria-hidden="true">
   <div class="titlebar"><span class="brand"><b>CAD</b>just</span><span>network.dwg</span><button class="theme" id="theme" type="button" aria-label="Theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button></div>
   <div id="ribbon"></div>
-  <div class="canvas" id="canvas"><svg id="drawing"></svg></div>
+  <div class="canvas" id="canvas"></div>
   <div class="cmdline"><div class="hist" id="hist">&nbsp;</div><div id="now">Command: <span class="caret"></span></div></div>
 </div>
 
@@ -644,15 +651,17 @@ document.getElementById('finalText').textContent =
   + `${Math.round(R.best.percent)} % of the allowed, all green. The test sight line to N5 makes the weak point strong too: ${R.project.points.N5.a.toFixed(1)} → ${R.best.points.N5.a.toFixed(1)} mm. `
   + 'You know where to stand before you load the car.';
 
-const story = document.getElementById('story'), canvas = document.getElementById('canvas');
-function clipStory() {
-  const c = canvas.getBoundingClientRect(), m = story.getBoundingClientRect();
-  story.style.clipPath = `inset(${f1(c.top - m.top)}px 0 ${f1(m.bottom - c.bottom)}px 0)`;
+// The drawing layer takes the place the workspace leaves between the ribbon and the command line.
+const layer = document.getElementById('drawing-layer'), canvas = document.getElementById('canvas');
+function placeDrawing() {
+  const c = canvas.getBoundingClientRect();
+  layer.style.top = `${f1(c.top)}px`;
+  layer.style.height = `${f1(c.height)}px`;
 }
-addEventListener('resize', clipStory);
+new ResizeObserver(placeDrawing).observe(canvas);
+placeDrawing();
 
 S.driveByScroll([...document.querySelectorAll('main section')], (p, section) => {
-  clipStory();
   set(p);
   ribbon.press(section.dataset.cmd);
   command(section);
