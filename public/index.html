@@ -67,6 +67,21 @@ p{margin:0;color:var(--muted)}
 .btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn[aria-disabled=true]{opacity:.55}
 .mail{margin-top:14px;font-size:14px}.mail a{color:var(--ink)}
+.video{margin-top:14px;font-size:14px}.video a{color:var(--ink);font-weight:600}
+/* a small phone has room for the video link on the first card only */
+@media (max-width:700px) and (max-height:700px){main section:last-child .video{display:none}}
+/* the introduction video beside the first card, on screens wide enough for both */
+.video-card{display:none}
+@media (min-width:900px){
+  main section.hero{justify-content:space-between;gap:24px}
+  .hero .video{display:none}
+  .hero .video-card{display:block;width:min(46vw,560px);padding:10px;text-decoration:none;color:var(--ink)}
+  .video-card svg{display:block;width:100%;height:auto;border-radius:8px}
+  .video-caption{display:block;padding:9px 6px 3px;font-size:14px;font-weight:600}
+  .vt-play rect{fill:#d9480f;opacity:.9;transition:opacity .15s}
+  .video-card:hover .vt-play rect,.video-card:focus-visible .vt-play rect{opacity:1;fill:#ff5a1f}
+}
+@media (min-width:1300px){.hero .video-card{width:clamp(520px,36vw,780px);padding:12px}.video-caption{font-size:clamp(14px,.9vw,17px)}}
 .legal{font-size:11.5px;line-height:1.45;margin-top:16px}
 /* the drawing of this version */
 .v6-mask{paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
@@ -127,7 +142,7 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
      bar: 100vh is the screen without the bar, 100svh with it, and the difference lifts the card. */
   main section.hero,main section:last-child{min-height:100vh;padding-bottom:calc(84px + 100lvh - 100svh)}
   /* the last card fits between the ribbon and the command line of a small phone too */
-  .card .maker,.card .mail{margin-top:8px}
+  .card .maker,.card .mail,.card .video{margin-top:8px}
   .card .legal{font-size:11px;line-height:1.35;margin-top:10px}
   .card{padding:13px 16px;width:100%}
   .cmd{font-size:10px;margin-bottom:7px}
@@ -159,7 +174,44 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
       <p>Least-squares network adjustment for AutoCAD, powered by JAG3D. Free for everyone. Everything on this page is one real example, computed by JAG3D.</p>
       <p class="facts">For AutoCAD 2027 on Windows (not AutoCAD LT). Open source under GPL v3, like JAG3D, from the first release.</p>
       <div class="buttons"><a class="btn main" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when the alpha is out</a><a class="btn" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a></div>
+      <p class="video"><a href="https://youtu.be/a4pshteVpas">▶&#xFE0E; Watch the introduction on YouTube</a></p>
     </div>
+    <a class="card video-card" href="https://youtu.be/a4pshteVpas" aria-label="Watch the CADjust introduction on YouTube">
+      <svg viewBox="0 0 1280 720" role="img" aria-hidden="true">
+      <defs>
+      <pattern id="vt-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="1"/>
+      </pattern>
+      <radialGradient id="vt-glow" cx="27%" cy="50%" r="45%">
+      <stop offset="0" stop-color="#d9480f" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#d9480f" stop-opacity="0"/>
+      </radialGradient>
+      </defs>
+      <rect width="1280" height="720" fill="#151a20"/>
+      <rect width="1280" height="720" fill="url(#vt-grid)"/>
+      <rect width="1280" height="720" fill="url(#vt-glow)"/>
+      <g transform="translate(340 360)">
+      <g fill="none" stroke="#d9480f" transform="rotate(-28)">
+      <ellipse rx="280" ry="158" stroke-width="2" stroke-opacity=".12"/>
+      <ellipse rx="225" ry="126" stroke-width="2" stroke-opacity=".2"/>
+      <ellipse rx="170" ry="95" stroke-width="2.5" stroke-opacity=".35"/>
+      <ellipse rx="115" ry="64" stroke-width="7"/>
+      </g>
+      <path d="M0 -178V-52M0 52V178M-178 0H-52M52 0H178" stroke="#e9edf2" stroke-width="7" stroke-linecap="round"/>
+      <circle r="12" fill="#e9edf2"/>
+      </g>
+      <g transform="translate(680 0)">
+      <text x="0" y="262" font-size="128" letter-spacing="-5" fill="#e9edf2"><tspan font-weight="760">CAD</tspan><tspan font-weight="300">just</tspan></text>
+      <text x="6" y="348" font-size="50" font-weight="700" letter-spacing="9" fill="#ff7a45">INTRODUCTION</text>
+      <rect x="6" y="390" width="120" height="5" rx="2.5" fill="#ff7a45" fill-opacity=".6"/>
+      <text x="6" y="462" font-size="40" font-weight="500" fill="#e9edf2">From field files to</text>
+      <text x="6" y="514" font-size="40" font-weight="500" fill="#e9edf2">adjusted network in AutoCAD</text>
+      <text x="6" y="590" font-size="30" fill="#9aa6b5">Powered by JAG3D</text>
+      </g>
+      <g class="vt-play" transform="translate(600 360)"><rect x="-62" y="-42" width="124" height="84" rx="20"/><path d="M-16 -22L26 0L-16 22Z" fill="#fff"/></g>
+      </svg>
+      <span class="video-caption">▶&#xFE0E; CADjust introduction · YouTube</span>
+    </a>
   </section>
   <section data-p="0.18" data-cmd="CADJUST_IMPORT_DATA" data-line="CADJUST_IMPORT_DATA">
     <div class="card"><span class="cmd">Import data…</span><h2>The network in your drawing</h2><p>Points and sight lines from the instrument's files, each sight line labelled with what was measured from which station. N5 is reached by directions only — those lines are cyan.</p></div>
@@ -194,6 +246,7 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
   <section data-p="1" data-cmd="" data-line="">
     <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting it.</p>
       <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><a class="btn" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when it is out</a></div>
+      <p class="video"><a href="https://youtu.be/a4pshteVpas">▶&#xFE0E; Watch the introduction on YouTube</a></p>
       <p class="maker">Made by a surveyor, for surveyors.</p>
       <p class="mail">Questions: <a href="mailto:support@cadjust.org">support@cadjust.org</a></p>
       <p class="legal">The network above is an example, adjusted by JAG3D; the ellipses, the flagged observation, the checks of the elements and the accuracy map are its real results. Autodesk and AutoCAD are registered trademarks of Autodesk, Inc. CADjust is an independent project and is not affiliated with or endorsed by Autodesk or by the authors of JAG3D.</p>
