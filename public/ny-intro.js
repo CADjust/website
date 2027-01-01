@@ -57,6 +57,34 @@
     }
   }
 
+  // Fill the whole screen: the box of the layout grows to the screen's shape, the greeting stays in the
+  // middle and the fireworks move out towards the edges of the wider (or taller) screen.
+  const svgs = [...box.querySelectorAll('.ny-stage')];
+  function fit() {
+    const A = innerWidth / innerHeight;
+    for (const svg of svgs) {
+      const W = +svg.dataset.w, H = +svg.dataset.h;
+      let dx = 0, dy = 0;
+      if (A > W / H) dx = (H * A - W) / 2; else dy = (W / A - H) / 2;
+      svg.setAttribute('viewBox', `${(-dx).toFixed(1)} ${(-dy).toFixed(1)} ${(W + 2 * dx).toFixed(1)} ${(H + 2 * dy).toFixed(1)}`);
+      for (const g of svg.querySelectorAll('.ny-burst')) {
+        g.setAttribute('transform', `translate(${(+g.dataset.sx * dx * 0.75).toFixed(1)} ${(+g.dataset.sy * dy * 0.75).toFixed(1)})`);
+      }
+    }
+    // the page's drawing grid: spacing and position of its lines on the screen
+    const lines = [...document.querySelectorAll('#drawing .cj-grid line')];
+    const xs = lines.filter((l) => l.getAttribute('x1') === l.getAttribute('x2')).slice(0, 2).map((l) => l.getBoundingClientRect().left);
+    const ys = lines.filter((l) => l.getAttribute('y1') === l.getAttribute('y2')).slice(0, 2).map((l) => l.getBoundingClientRect().top);
+    if (xs.length === 2 && ys.length === 2 && xs[1] - xs[0] > 2) {
+      const s = xs[1] - xs[0], mod = (v) => ((v % s) + s) % s;
+      box.style.setProperty('--gs', `${s.toFixed(2)}px`);
+      box.style.setProperty('--gx', `${mod(xs[0]).toFixed(2)}px`);
+      box.style.setProperty('--gy', `${mod(ys[0]).toFixed(2)}px`);
+    }
+  }
+  addEventListener('resize', () => requestAnimationFrame(fit));
+  fit();
+
   // Scroll: 0 = greeting only, 1 = the first card in its place, greeting gone, ribbon sharp.
   function follow() {
     const raw = clamp(scrollY / space.offsetHeight);
@@ -78,11 +106,22 @@
   const fixed = new URLSearchParams(location.search).get('ny');   // ?ny=0..1 shows one moment (for checking)
   if (fixed !== null) { render(+fixed * END); if (+fixed >= 1) box.classList.add('ny-done'); return; }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
-  const start = performance.now();
-  (function tick(now) {
-    const s = (now - start) / 1000;
-    if (s >= END) { finish(); return; }
-    render(s);
-    requestAnimationFrame(tick);
-  })(start);
+  // The clock starts on the first frame the browser really paints: a page opened in a background tab, or
+  // still busy loading, would otherwise show the fireworks already over.
+  let frame = 0;
+  function play() {
+    cancelAnimationFrame(frame);
+    box.classList.remove('ny-done');
+    render(0);
+    let start = null;
+    frame = requestAnimationFrame(function tick(now) {
+      if (start === null) start = now;
+      const s = (now - start) / 1000;
+      if (s >= END) { finish(); return; }
+      render(s);
+      frame = requestAnimationFrame(tick);
+    });
+  }
+  play();
+  addEventListener('pageshow', (e) => { if (e.persisted && scrollY < space.offsetHeight) play(); });
 })();
