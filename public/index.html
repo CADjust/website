@@ -61,6 +61,8 @@ h1{font-size:clamp(44px,6vw,72px);line-height:1;letter-spacing:-.04em;font-weigh
 h1 b{font-weight:760}h1 .tm{font-size:.32em;font-weight:400;vertical-align:top;position:relative;top:.45em;margin-left:.12em;color:var(--muted,currentColor)}
 h2{font-size:23px;line-height:1.2;margin:0 0 8px;font-weight:650}
 p{margin:0;color:var(--muted)}
+/* no lone word on the last line of a card's text */
+.card p,.card h2{text-wrap:pretty}
 .cmd{display:inline-block;font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:var(--accent);margin-bottom:10px}
 .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .btn{padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--canvas)}
@@ -299,7 +301,7 @@ text.v6-mask.is-pass,text.v6-mask.is-fail{stroke:var(--canvas)!important}
     <div class="card"><span class="cmd">Live test</span><h2>Set out from the right place</h2><p id="finalText">One click puts TEST-1 there. All three elements green, and N5 fixed on the way. You know where to stand before you load the car.</p></div>
   </section>
   <section data-p="1" data-cmd="" data-line="">
-    <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting it.</p>
+    <div class="card"><h2>Free for everyone</h2><p>If CADjust helps you in paid work, please consider supporting&nbsp;it.</p>
       <div class="buttons"><a class="btn main" href="https://www.patreon.com/c/DenisBogdanovic">Support on Patreon</a><a class="btn" href="mailto:support@cadjust.org?subject=Tell%20me%20when%20the%20CADjust%20alpha%20is%20out">Tell me when it is out</a></div>
       <p class="video"><a href="https://youtu.be/a4pshteVpas">▶&#xFE0E; Watch the introduction on YouTube</a></p>
       <p class="maker">Made by a surveyor, for surveyors.</p>
