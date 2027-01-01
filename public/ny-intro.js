@@ -1,6 +1,7 @@
 // New Year intro over the home page. It plays by itself; scrolling then lifts the cards over it while it
 // fades and the ribbon comes out of a fog — all in step with the scroll, nothing moves on its own.
-// After the show the greeting stays alive: fireworks go out and burst again elsewhere, confetti twinkles.
+// As soon as the first fireworks are out the greeting lives on, while 2027 is still being written:
+// fireworks go out and burst again elsewhere, confetti twinkles.
 (function () {
   const box = document.getElementById('ny');
   const space = document.querySelector('.ny-space');
@@ -41,6 +42,33 @@
     sig: svg.querySelector('.ny-sig'),
   }));
 
+  // The symbols of JAG3D's four kinds of network points as the program draws them (PointStyles:
+  // reference = square, stochastic = square with ×, datum = hexagon, new = circle; half size r), each with
+  // its centre dot. A firework takes one at its centre and another each time it bursts again.
+  const SHAPES = {
+    square: (r) => `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}"/>`,
+    crossed_square: (r) => `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}"/><path d="M${-r} ${-r}L${r} ${r}M${-r} ${r}L${r} ${-r}"/>`,
+    hexagon: (r) => `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => `${(r * Math.cos(i * Math.PI / 3)).toFixed(2)},${(r * Math.sin(i * Math.PI / 3)).toFixed(2)}`).join(' ')}"/>`,
+    circle: (r) => `<circle r="${r}"/>`,
+  };
+  const SHAPE_NAMES = Object.keys(SHAPES);
+  function nextSymbol(st, b) {                    // another kind, the one the other fireworks show least
+    const count = (n) => st.bursts.filter((o) => o !== b && o.shape === n).length;
+    const others = SHAPE_NAMES.filter((n) => n !== b.shape);
+    const least = Math.min(...others.map(count));
+    const pick = others.filter((n) => count(n) === least);
+    return pick[Math.floor(Math.random() * pick.length)];
+  }
+  function setSymbol(b, name) {
+    b.shape = name;
+    b.station.innerHTML = `<g transform="translate(${b.cx} ${b.cy})" fill="none" stroke="${b.colour}" stroke-width="2.2">` +
+      SHAPES[name](8) + `<circle r="2" fill="${b.colour}" stroke="none"/></g>`;
+  }
+  stages.forEach((st) => st.bursts.forEach((b, i) => {
+    b.colour = b.station.querySelector('rect').getAttribute('stroke');
+    setSymbol(b, SHAPE_NAMES[i % SHAPE_NAMES.length]);
+  }));
+
   function drawBurst(b, t) {                      // t = 0 nothing … 1 the whole firework
     scale(b.station, span(t, 0, 0.25));
     const r = ease(span(t, 0.1, 0.7));
@@ -50,11 +78,13 @@
 
   function render(s) {                            // s = seconds since the start
     for (const st of stages) {
-      st.bursts.forEach((b, i) => {
-        const a = BURST.first + i * BURST.every;
-        drawBurst(b, span(s, a, a + BURST.length));
-      });
-      st.conf.forEach((c) => (c.n.style.opacity = s > c.t ? c.o * span(s, c.t, c.t + 0.2) : 0));
+      if (!alive) {                               // once alive, the fireworks and confetti are life's
+        st.bursts.forEach((b, i) => {
+          const a = BURST.first + i * BURST.every;
+          drawBurst(b, span(s, a, a + BURST.length));
+        });
+        st.conf.forEach((c) => (c.n.style.opacity = s > c.t ? c.o * span(s, c.t, c.t + 0.2) : 0));
+      }
       st.hny.style.opacity = span(s, GREETING[0], GREETING[1]);
       st.digits.forEach((d, i) => {
         const a = DIGIT.first + i * DIGIT.every, t = span(s, a, a + DIGIT.length);
@@ -68,7 +98,7 @@
   // Fill the whole screen: the box of the layout grows to the screen's shape, the greeting stays in the
   // middle and the fireworks move out towards the edges of the wider (or taller) screen.
   const svgs = [...box.querySelectorAll('.ny-stage')];
-  let alive = false;                              // true once the show is over and the greeting lives on
+  let alive = false;                              // true once the fireworks of the show are out and the greeting lives on
   function fit() {
     const A = innerWidth / innerHeight;
     for (const svg of svgs) {
@@ -117,9 +147,12 @@
   follow();
 
   function finish() { render(END); box.classList.add('ny-done'); }
+  // The greeting starts to live when the last firework of the show is out and all confetti is there.
+  const LIFE_START = Math.max(CONFETTI + 0.2,
+    ...stages.map((st) => BURST.first + (st.bursts.length - 1) * BURST.every + BURST.length));
 
   // ---- the greeting lives on -------------------------------------------------------------------------
-  const LIFE = { grow: 0.9, hold: [2.2, 4.8], fade: 0.9, first: [0.4, 3.2] };
+  const LIFE = { grow: 0.9, hold: [2.2, 4.8], fade: 0.9, first: [0.4, 3.2] };   // first: after a pause
   const rand = (a, b) => a + Math.random() * (b - a);
   const shown = (st) => getComputedStyle(st.svg).display !== 'none';
   function view(svg) { const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number); return { x, y, w, h }; }
@@ -151,7 +184,9 @@
     alive = true;
     const t0 = now / 1000;
     for (const st of stages) {
-      for (const b of st.bursts) { b.phase = 'hold'; b.at = t0; b.until = t0 + rand(...LIFE.first); }
+      // one after another, in a shuffled order, so they never go out all at once
+      const order = st.bursts.map((_, i) => i).sort(() => Math.random() - 0.5);
+      st.bursts.forEach((b, i) => { b.phase = 'hold'; b.at = t0; b.until = t0 + 0.3 + order[i] * 0.55 + rand(0, 0.3); });
       for (const c of st.conf) {
         if (c.x0 === undefined) { const bb = c.n.getBBox(); c.x0 = bb.x + bb.width / 2; c.y0 = bb.y + bb.height / 2; }
         c.period = rand(3, 8);
@@ -179,6 +214,7 @@
             b.g.style.opacity = 1 - k;
             if (k >= 1) {
               [b.x, b.y] = freeSpot(st, b);
+              setSymbol(b, nextSymbol(st, b));
               b.g.setAttribute('transform', `translate(${(b.x - b.cx).toFixed(1)} ${(b.y - b.cy).toFixed(1)})`);
               drawBurst(b, 0);
               b.g.style.opacity = 1;
@@ -225,7 +261,8 @@
     frame = requestAnimationFrame(function tick(now) {
       if (start === null) start = now;
       const s = (now - start) / 1000;
-      if (s >= END) { finish(); startLife(now); return; }
+      if (!alive && s >= LIFE_START) startLife(now);
+      if (s >= END) { finish(); return; }
       render(s);
       frame = requestAnimationFrame(tick);
     });
