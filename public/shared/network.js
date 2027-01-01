@@ -450,9 +450,8 @@
     const root = document.documentElement;
     const asked = new URLSearchParams(location.search).get('theme');
     const saved = localStorage.getItem('cadjust-theme');
-    const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const apply = (t) => { root.dataset.theme = t; if (button) button.setAttribute('aria-label', t === 'dark' ? 'Light theme' : 'Dark theme'); };
-    apply(asked || saved || system);
+    apply(asked || saved || 'dark');               // dark unless the visitor chose light with the button
     if (button) button.addEventListener('click', () => {
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem('cadjust-theme', next);
